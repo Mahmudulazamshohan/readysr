@@ -1,59 +1,44 @@
 #!/usr/bin/env python3
-"""Setup script for ReadySr - Enhanced video & images."""
+"""First-time project setup: venv hint, directories, FFmpeg check."""
 
 import subprocess
 import sys
 from pathlib import Path
 
+from paths import get_config_dir, get_models_dir, get_outputs_root, get_project_root
+
 
 def check_python_version():
-    """Check if Python version is 3.8 or higher."""
     if sys.version_info < (3, 8):
-        print("❌ Python 3.8+ is required. Current version:", sys.version)
+        print("[ERROR] Python 3.8+ is required")
         sys.exit(1)
-    print(f"✅ Python {sys.version_info.major}.{sys.version_info.minor} detected")
-
-
-def install_requirements():
-    """Install Python dependencies."""
-    print("📦 Installing Python dependencies...")
-    try:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"])
-        print("✅ Dependencies installed successfully")
-    except subprocess.CalledProcessError:
-        print("❌ Failed to install dependencies")
-        sys.exit(1)
+    print(f"[OK] Python {sys.version_info.major}.{sys.version_info.minor}")
 
 
 def check_ffmpeg():
-    """Check if FFmpeg is available."""
     try:
         subprocess.check_output(["ffmpeg", "-version"], stderr=subprocess.STDOUT)
-        print("✅ FFmpeg is available")
+        print("[OK] FFmpeg is available")
     except (subprocess.CalledProcessError, FileNotFoundError):
-        print("⚠️  FFmpeg not found. Video processing will not work.")
-        print("   Install FFmpeg: https://ffmpeg.org/download.html")
+        print("[WARN] FFmpeg not found — video audio mux will be skipped")
 
 
 def create_directories():
-    """Create necessary directories."""
-    directories = ["models", "config", "assets", "test_output"]
-    for directory in directories:
-        Path(directory).mkdir(exist_ok=True)
-    print("✅ Created necessary directories")
+    root = get_project_root()
+    for name in ("assets", "test_files"):
+        (root / name).mkdir(exist_ok=True)
+    get_models_dir()
+    get_outputs_root()
+    get_config_dir()
+    print("[OK] Created models/, outputs/, config/")
 
 
 def main():
-    """Main setup function."""
-    print("🚀 Setting up ReadySr - Enhanced video & images...")
-    
+    print("[INFO] Setting up ReadySR...")
     check_python_version()
-    install_requirements()
     check_ffmpeg()
     create_directories()
-    
-    print("\n✅ Setup completed successfully!")
-    print("Run 'python app.py' to start the application")
+    print("\n[OK] Setup complete. Run: ./run.sh")
 
 
 if __name__ == "__main__":

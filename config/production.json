@@ -1,0 +1,16 @@
+{
+  "debug": false,
+  "logging": {
+    "level": "WARNING",
+    "log_to_file": true,
+    "console": false
+  },
+  "processing": {
+    "mps_memory_limit_percent": 95,
+    "require_ffmpeg_for_video": true
+  },
+  "ui": {
+    "window_width": 1280,
+    "window_height": 900
+  }
+}

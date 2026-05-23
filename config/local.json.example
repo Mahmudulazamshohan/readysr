@@ -1,0 +1,10 @@
+{
+  "_comment": "Copy to local.json for machine-specific overrides (local.json is gitignored)",
+  "debug": false,
+  "paths": {
+    "models_dir": "models"
+  },
+  "processing": {
+    "mps_memory_limit_percent": 95
+  }
+}

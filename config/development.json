@@ -1,0 +1,14 @@
+{
+  "debug": true,
+  "logging": {
+    "level": "DEBUG",
+    "log_to_file": true,
+    "console": true
+  },
+  "processing": {
+    "mps_memory_limit_percent": 90
+  },
+  "device": {
+    "test_mps_on_load": true
+  }
+}

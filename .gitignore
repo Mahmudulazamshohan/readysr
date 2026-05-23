@@ -180,4 +180,45 @@ cython_debug/
 .cursorignore
 .cursorindexingignore
 .claude
-CLAUDE.md
+docs/CLAUDE.md
+
+# ReadySR - generated outputs (keep directory placeholders only)
+outputs/
+!outputs/.gitkeep
+
+# Test / benchmark / demo artifacts (not tests/ source code)
+quick_test_output/
+test_best_models_output/
+test_outputs/
+test_output/
+face_restoration_results/
+
+# Local test media (optional inputs; often large)
+test_files/
+
+# Downloaded AI models (entire folder — do not commit weights)
+/models/
+/models/**
+/models/**/*.pth
+/models/**/*.pt
+/models/**/*.ckpt
+/models/**/*.safetensors
+!models/.gitkeep
+
+cli_models/
+!cli_models/.gitkeep
+config/settings.json
+config/local.json
+config/presets/
+logs/*
+!logs/.gitkeep
+assets/.branding_initialized
+
+# Temp files from video processing
+readysr_*.mp4
+*_temp.mp4
+
+# macOS
+.DS_Store
+**/.DS_Store
+

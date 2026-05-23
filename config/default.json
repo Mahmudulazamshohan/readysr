@@ -1,0 +1,56 @@
+{
+  "app": {
+    "name": "ReadySr",
+    "title": "ReadySr - Enhanced video & images"
+  },
+  "debug": false,
+  "paths": {
+    "models_dir": "models",
+    "outputs_dir": "outputs",
+    "config_dir": "config",
+    "themes_dir": "themes",
+    "assets_dir": "assets",
+    "logs_dir": "logs"
+  },
+  "ui": {
+    "appearance_mode": "dark",
+    "theme_file": "green_theme.json",
+    "window_width": 1200,
+    "window_height": 800,
+    "min_width": 1000,
+    "min_height": 600,
+    "preview_width": 640,
+    "preview_height": 360,
+    "processing_debounce_seconds": 1.0
+  },
+  "processing": {
+    "mps_memory_limit_percent": 95,
+    "tile_memory_threshold_gb": 1.0,
+    "max_tile_memory_gb": 1.5,
+    "max_mps_tile_dimension": 768,
+    "face_input_size": 512,
+    "video_preview_interval_frames": 10,
+    "video_gpu_cleanup_interval_frames": 50,
+    "default_fidelity": 0.5,
+    "image_save_quality": 95,
+    "require_ffmpeg_for_video": false,
+    "preserve_video_audio": true,
+    "ffmpeg_timeout_seconds": 300,
+    "max_output_dimension_warning": 4096,
+    "max_mp4v_dimension": 2048
+  },
+  "device": {
+    "prefer": "auto",
+    "force_cpu": false,
+    "test_mps_on_load": true
+  },
+  "logging": {
+    "level": "INFO",
+    "log_to_file": false,
+    "log_file": "readysr.log",
+    "console": true
+  },
+  "features": {
+    "performance_monitor": true
+  }
+}

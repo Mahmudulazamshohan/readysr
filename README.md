@@ -11,21 +11,21 @@ ReadySr is a powerful, user-friendly desktop application that leverages state-of
 
 ---
 
-## 🌟 Why Choose ReadySr?
+## Why Choose ReadySr?
 
-### **🎯 Quality Enhancement**
+### **Quality Enhancement**
 - **Advanced AI Models**: Access to dozens of specialized neural networks trained on millions of images
 - **Intelligent Upscaling**: Scale images 2x, 4x, or 8x while preserving and enhancing fine details
 - **Content-Aware Processing**: Different models optimized for photos, anime, art, faces, and specific content types
 - **Artifact Reduction**: Automatically removes compression artifacts, noise, and blur
 
-### **🚀 Unmatched Performance**
+### **Unmatched Performance**
 - **GPU Acceleration**: Full support for Apple Silicon (MPS), NVIDIA CUDA, and CPU fallback
 - **Memory Efficient**: Process large videos without overwhelming your system resources
 - **Batch Processing**: Handle hundreds of files simultaneously with progress tracking
 - **Smart Optimization**: Automatic device selection and memory management
 
-### **💡 Intuitive User Experience**
+### **Intuitive User Experience**
 - **Modern Dark Interface**: Professional, eye-friendly design built with CustomTkinter
 - **One-Click Enhancement**: Simple workflow - select file, choose model, process
 - **Real-Time Preview**: Watch your videos being enhanced frame by frame
@@ -33,27 +33,27 @@ ReadySr is a powerful, user-friendly desktop application that leverages state-of
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-### **📸 Image Enhancement**
+### **Image Enhancement**
 - **Format Support**: PNG, JPG, JPEG, BMP, TIFF, WebP
 - **Quality Restoration**: Sharpen blurry images, reduce noise, enhance details
 - **Face Enhancement**: Specialized models for portrait improvement
 - **Anime & Art**: Optimized processing for illustrated content
 
-### **🎬 Video Processing**
+### **Video Processing**
 - **Format Support**: MP4, AVI, MOV, MKV, WebM
 - **Frame-by-Frame Enhancement**: Each frame processed individually for maximum quality
 - **Large File Handling**: Process hours of video content efficiently
 - **Quality Preservation**: Maintain original frame rates and aspect ratios
 
-### **🔄 Advanced Processing Modes**
+### **Advanced Processing Modes**
 - **Single File Mode**: Perfect your most important images and videos
 - **Batch Processing**: Transform entire folders of content automatically
 - **Custom Model Loading**: Use your own trained models or community creations
 - **Multiple Output Options**: Choose quality vs. speed based on your needs
 
-### **🎛️ Model Management**
+### **Model Management**
 - **OpenModelDB Integration**: Curated collection of verified, high-quality models
 - **One-Click Downloads**: Instantly access specialized enhancement models
 - **Model Information**: Detailed descriptions, scaling factors, and use cases
@@ -61,7 +61,7 @@ ReadySr is a powerful, user-friendly desktop application that leverages state-of
 
 ---
 
-## 🎯 Perfect For
+## Perfect For
 
 ### **Content Creators**
 - Enhance footage for YouTube, TikTok, and social media
@@ -85,7 +85,7 @@ ReadySr is a powerful, user-friendly desktop application that leverages state-of
 
 ---
 
-## 🚀 Quick Start Guide
+## Quick Start Guide
 
 ### **1. Installation**
 
@@ -98,18 +98,17 @@ cd readysr
 python3 -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 
-# Install dependencies
-pip install -r requirements.txt
-
-# Optional: Run setup verification
-python scripts/setup.py
+# Install and run (creates venv on first run)
+./run.sh
 ```
+
+See [docs/](docs/) for AI assistant guides, model recommendations, and face restoration notes.
 
 ### **2. Launch ReadySr**
 
 ```bash
-# Start the application
-python app.py
+./run.sh
+# or: pip install -e . && python -m main
 ```
 
 ### **3. Your First Enhancement**
@@ -122,31 +121,31 @@ python app.py
 
 ---
 
-## 🎯 Recommended Models & Use Cases
+## Recommended Models & Use Cases
 
-### **📸 For Photographs & Real Images**
+### **For Photographs & Real Images**
 - **Real-ESRGAN 4x Plus**: Best all-around choice for photos and realistic content
 - **4x-UltraSharp**: Excellent detail preservation for high-quality source material
 - **ESRGAN 4x**: Classic choice with proven results across various image types
 
-### **🎨 For Anime & Illustrated Content**
+### **For Anime & Illustrated Content**
 - **Real-ESRGAN 4x Anime**: Specifically trained on anime and cartoon imagery
 - **4x-AnimeSharp**: Superior edge preservation for line art and illustrations
 - **2x-AnimeJaNai-HD**: Faster processing with excellent quality for anime content
 
-### **👤 For Faces & Portraits**
+### **For Faces & Portraits**
 - **4x-FaceUpDAT**: Specialized facial enhancement with natural skin texture
 - **GFPGAN**: Advanced face restoration for damaged or low-quality portraits
 - **CodeFormer**: Robust face enhancement for challenging source material
 
-### **⚡ For Speed & Efficiency**
+### **For Speed & Efficiency**
 - **2x Models**: Faster processing when moderate enhancement is sufficient
 - **4x-NMKD-Siax**: Good balance between quality and processing time
 - **Compact Models**: Optimized for resource-constrained environments
 
 ---
 
-## 💻 System Requirements
+## System Requirements
 
 ### **Minimum Requirements**
 - **Operating System**: Windows 10, macOS 10.15 (Catalina), or Linux
@@ -170,9 +169,9 @@ python app.py
 
 ---
 
-## 🛠️ Usage Modes
+## Usage Modes
 
-### **🖥️ GUI Mode (Recommended)**
+### **GUI Mode (Recommended)**
 
 The graphical interface provides the most user-friendly experience:
 
@@ -188,7 +187,7 @@ python app.py
 - Batch processing queue management
 - Live preview during video processing
 
-## 🔧 Technical Architecture
+## Technical Architecture
 
 ### **Core Processing Pipeline**
 1. **Input Validation**: Format checking and file accessibility
@@ -209,7 +208,7 @@ python app.py
 - **Configurable Batch Sizes**: Prevent memory overflow during batch processing
 - **Streaming Architecture**: Minimal RAM usage for large files
 
-## 🤝 Contributing
+## Contributing
 
 We welcome contributions! ReadySr is designed to be extensible and community-driven.
 
@@ -229,7 +228,7 @@ We welcome contributions! ReadySr is designed to be extensible and community-dri
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
@@ -237,7 +236,7 @@ ReadySr is built on the shoulders of giants. We're grateful to the open-source A
 
 ---
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - **[OpenModelDB](https://openmodeldb.info/)**: Comprehensive database of AI enhancement models
 - **[Spandrel](https://github.com/chaiNNer-org/spandrel)**: Universal PyTorch model loading library
@@ -247,7 +246,7 @@ ReadySr is built on the shoulders of giants. We're grateful to the open-source A
 
 ---
 
-## 🔗 Related Projects & Resources
+## Related Projects & Resources
 
 - **[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)**: Original super-resolution research
 - **[ESRGAN](https://github.com/xinntao/ESRGAN)**: Enhanced Super-Resolution GAN
@@ -256,6 +255,6 @@ ReadySr is built on the shoulders of giants. We're grateful to the open-source A
 
 ---
 
-**⭐ If ReadySr enhances your media workflow, please consider starring the repository!**
+**If ReadySr enhances your media workflow, please consider starring the repository!**
 
 *Transform your memories, enhance your content, and unlock the potential of AI-powered media enhancement with ReadySr.*

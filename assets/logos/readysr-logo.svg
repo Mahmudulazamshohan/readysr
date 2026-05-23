@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" role="img" aria-label="ReadySR">
+  <defs>
+    <linearGradient id="accent" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06a800"/>
+      <stop offset="100%" stop-color="#0be600"/>
+    </linearGradient>
+  </defs>
+  <!-- icon (embedded simplified) -->
+  <g transform="translate(4, 4) scale(0.4375)">
+    <rect width="128" height="128" rx="28" fill="#141814"/>
+    <rect x="10" y="10" width="108" height="108" rx="22" fill="none" stroke="#08CB00" stroke-width="2" opacity="0.35"/>
+    <g fill="#3a4540">
+      <rect x="28" y="52" width="14" height="14" rx="2"/>
+      <rect x="46" y="52" width="14" height="14" rx="2"/>
+      <rect x="28" y="70" width="14" height="14" rx="2"/>
+      <rect x="46" y="70" width="14" height="14" rx="2"/>
+    </g>
+    <g fill="url(#accent)">
+      <rect x="68" y="36" width="22" height="22" rx="3"/>
+      <rect x="94" y="30" width="10" height="10" rx="2" opacity="0.85"/>
+      <rect x="94" y="44" width="10" height="10" rx="2" opacity="0.85"/>
+    </g>
+    <path d="M58 78 L78 58 L78 68 L88 68 L88 88 L68 88 L68 78 Z" fill="#08CB00"/>
+  </g>
+  <!-- wordmark -->
+  <text x="72" y="42" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="28" font-weight="600" fill="#e8ece8" letter-spacing="-0.02em">
+    <tspan>Ready</tspan><tspan fill="#08CB00">SR</tspan>
+  </text>
+  <text x="72" y="56" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10" font-weight="500" fill="#6b756b" letter-spacing="0.14em">ENHANCE</text>
+</svg>

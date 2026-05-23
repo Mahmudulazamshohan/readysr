@@ -1,3 +1,8 @@
 {
-  "last_output_dir": "/Users/mahmudulazamshohan/Downloads"
+  "last_output_dir": "/Users/mahmudulazamshohan/Downloads",
+  "auto_save": true,
+  "show_notifications": true,
+  "enable_monitoring": true,
+  "auto_load_model": false,
+  "last_model": "RealESRGAN_4x"
 }
