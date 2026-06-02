@@ -39,16 +39,57 @@ class ProcessingSettings:
     tile_memory_threshold_gb: float = 1.0
     max_tile_memory_gb: float = 1.5
     max_mps_tile_dimension: int = 768
+    # Tile overlap: each tile is expanded by this many pixels on every edge before
+    # inference, then the padding is cropped out.  Prevents seam artifacts at tile
+    # boundaries (official RealESRGAN recommendation: 10).
+    tile_pad: int = 10
+    # Pre-padding: add this many pixels around the whole image before inference and
+    # crop back afterwards to avoid border/edge artifacts (set 0 to disable).
+    pre_pad: int = 0
     face_input_size: int = 512
     video_preview_interval_frames: int = 10
     video_gpu_cleanup_interval_frames: int = 50
+    # Topaz Iris / Face Recovery — region-based face enhancement
+    # Detect faces after SR and apply CLAHE + sharpening only to those regions,
+    # then blend back seamlessly with feathered elliptical masks.
+    face_enhance_after_sr: bool = False
+    # Strength 0–1: maps to CLAHE clip limit + unsharp mask intensity.
+    # 0.7 matches Topaz's default "Auto" face enhancement range.
+    face_enhance_strength: float = 0.7
+    # Minimum face bounding-box dimension (px) to enhance; smaller faces are
+    # ignored to avoid artifacts on noise mistaken for a face.
+    face_min_detection_size_px: int = 30
+    # Topaz-inspired video quality pipeline
+    # Mild deblock/denoise on each frame before SR to remove codec blocking artifacts
+    video_preprocess_deblock: bool = True
+    # Blend this fraction of bicubic-upscaled original back into the SR output.
+    # 0.0 = pure SR; 0.1 = subtle; 0.2 = noticeable.  Prevents over-hallucination.
+    video_recover_original_detail: float = 0.0
+    # Number of frames to hold in the rolling brightness window for temporal consistency.
+    # Higher = smoother but slower to adapt to lighting changes.
+    video_temporal_consistency_frames: int = 20
+    # How aggressively to correct per-frame brightness toward the rolling mean (0-1).
+    # 0.0 = off; 0.3 = gentle (Topaz default range); 1.0 = full correction.
+    video_temporal_consistency_strength: float = 0.3
+    # Scene-change brightness deviation threshold (fraction). Reset rolling window above this.
+    video_scene_change_threshold: float = 0.30
+    # Match per-frame colour histogram to previous frame for temporal consistency.
+    video_histogram_matching: bool = True
+    # Topaz-Proteus-style detail enhancement (iter 2+ only).
+    # 0.0 = off; 0.35 = balanced realistic default; 1.0 = aggressive.
+    # Detail amplification compounds across iterations — keep low for natural look.
+    topaz_detail_strength: float = 0.35
+    # Deprecated: retained for backward compatibility with older configs.
+    topaz_microcontrast_clip: float = 1.5
     default_fidelity: float = 0.5
-    image_save_quality: int = 95
+    image_save_quality: int = 98
     require_ffmpeg_for_video: bool = False
     preserve_video_audio: bool = True
     ffmpeg_timeout_seconds: int = 300
     max_output_dimension_warning: int = 4096
     max_mp4v_dimension: int = 2048
+    max_iterations: int = 10
+    default_iterations: int = 1
 
 
 @dataclass

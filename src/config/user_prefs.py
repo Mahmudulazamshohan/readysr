@@ -16,6 +16,7 @@ class UserPreferences:
     enable_monitoring: bool = True
     auto_load_model: bool = False
     last_model: str = ""
+    theme: str = "green_theme.json"
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "UserPreferences":

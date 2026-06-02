@@ -4,8 +4,11 @@ Main application using modular UI components.
 """
 
 import logging
+import os
+import sys
 
 import customtkinter as ctk
+from tkinter import messagebox
 
 from config import (
     get_config,
@@ -15,7 +18,13 @@ from config import (
     setup_logging,
 )
 from core import BatchProcessor, ImageProcessor, ModelManager, VideoProcessor
-from paths import get_theme_path
+from utils.theme_utils import (
+    apply_theme,
+    get_accent_color,
+    list_theme_options,
+    resolve_theme_file,
+    theme_display_name,
+)
 from ui.components import (
     ModeSelectionPanel,
     ModelSelectionPanel,
@@ -56,7 +65,8 @@ class ReadySrApp(ctk.CTk):
         self.user_prefs = load_user_preferences()
 
         ctk.set_appearance_mode(self.cfg.ui.appearance_mode)
-        ctk.set_default_color_theme(str(get_theme_path()))
+        self.user_prefs.theme = apply_theme(self.user_prefs.theme)
+        self.accent_color = get_accent_color(self.user_prefs.theme)
 
         self.title(self.cfg.app.title)
         self.geometry(f"{self.cfg.ui.window_width}x{self.cfg.ui.window_height}")
@@ -87,7 +97,7 @@ class ReadySrApp(ctk.CTk):
         """Create the sidebar with controls."""
         self.sidebar_frame = ctk.CTkFrame(self, width=300, corner_radius=0)
         self.sidebar_frame.grid(row=0, column=0, sticky="nsew")
-        self.sidebar_frame.grid_rowconfigure(5, weight=1)
+        self.sidebar_frame.grid_rowconfigure(6, weight=1)
 
         logo_w, logo_h = logo_display_size()
         logo_pil = get_logo_image()
@@ -106,12 +116,15 @@ class ReadySrApp(ctk.CTk):
         )
         self.logo_label.grid(row=0, column=0, padx=20, pady=(20, 10))
 
+        self._create_theme_selector()
+
         self.model_panel = ModelSelectionPanel(
             self.sidebar_frame,
             self.model_manager,
+            accent_color=self.accent_color,
             corner_radius=10,
         )
-        self.model_panel.grid(row=1, column=0, padx=20, pady=10, sticky="ew")
+        self.model_panel.grid(row=2, column=0, padx=20, pady=10, sticky="ew")
 
         self.mode_info_label = ctk.CTkLabel(
             self.sidebar_frame,
@@ -119,13 +132,21 @@ class ReadySrApp(ctk.CTk):
             font=ctk.CTkFont(size=11),
             text_color="gray70",
         )
-        self.mode_info_label.grid(row=2, column=0, padx=20, pady=(0, 10))
+        self.mode_info_label.grid(row=3, column=0, padx=20, pady=(0, 10))
 
-        self.mode_panel = ModeSelectionPanel(self.sidebar_frame, corner_radius=10)
-        self.mode_panel.grid(row=3, column=0, padx=20, pady=10, sticky="ew")
+        self.mode_panel = ModeSelectionPanel(
+            self.sidebar_frame,
+            accent_color=self.accent_color,
+            corner_radius=10,
+        )
+        self.mode_panel.grid(row=4, column=0, padx=20, pady=10, sticky="ew")
 
-        self.performance_monitor = PerformanceMonitor(self.sidebar_frame, corner_radius=10)
-        self.performance_monitor.grid(row=4, column=0, padx=20, pady=10, sticky="ew")
+        self.performance_monitor = PerformanceMonitor(
+            self.sidebar_frame,
+            accent_color=self.accent_color,
+            corner_radius=10,
+        )
+        self.performance_monitor.grid(row=5, column=0, padx=20, pady=10, sticky="ew")
 
         self.settings_btn = ctk.CTkButton(
             self.sidebar_frame,
@@ -133,7 +154,58 @@ class ReadySrApp(ctk.CTk):
             command=self.open_settings,
             width=100,
         )
-        self.settings_btn.grid(row=6, column=0, padx=20, pady=(10, 20))
+        self.settings_btn.grid(row=7, column=0, padx=20, pady=(10, 20))
+
+    def _create_theme_selector(self):
+        """Sidebar control to pick the application color theme."""
+        theme_frame = ctk.CTkFrame(self.sidebar_frame, fg_color="transparent")
+        theme_frame.grid(row=1, column=0, padx=20, pady=(0, 10), sticky="ew")
+
+        ctk.CTkLabel(
+            theme_frame,
+            text="Theme",
+            font=ctk.CTkFont(size=12, weight="bold"),
+        ).pack(anchor="w", pady=(0, 4))
+
+        self._theme_labels = [label for label, _ in list_theme_options()]
+        self._theme_files = {label: filename for label, filename in list_theme_options()}
+        current_label = theme_display_name(self.user_prefs.theme)
+        if current_label not in self._theme_labels:
+            current_label = self._theme_labels[0]
+
+        self.theme_var = ctk.StringVar(value=current_label)
+        self.theme_menu = ctk.CTkOptionMenu(
+            theme_frame,
+            values=self._theme_labels,
+            variable=self.theme_var,
+            command=self._on_theme_selected,
+        )
+        self.theme_menu.pack(fill="x")
+
+    def _on_theme_selected(self, display_name: str):
+        """Persist theme choice and restart so CustomTkinter applies it everywhere."""
+        new_theme = self._theme_files.get(display_name)
+        if not new_theme or new_theme == self.user_prefs.theme:
+            return
+
+        if messagebox.askyesno(
+            "Theme changed",
+            f"Switch to {display_name}?\n\nReadySR will restart to apply the new theme.",
+            parent=self,
+        ):
+            self.user_prefs.theme = resolve_theme_file(new_theme)
+            save_user_preferences(self.user_prefs)
+            self._restart_application()
+        else:
+            self.theme_var.set(theme_display_name(self.user_prefs.theme))
+
+    def _restart_application(self):
+        """Relaunch the process with the same arguments."""
+        self.save_user_preferences()
+        if hasattr(self, "performance_monitor"):
+            self.performance_monitor.stop_monitoring()
+        python = sys.executable
+        os.execv(python, [python, *sys.argv])
 
     def create_main_content(self):
         """Create the main content area."""
@@ -146,17 +218,23 @@ class ReadySrApp(ctk.CTk):
             self.main_frame,
             self.model_manager,
             (self.image_processor, self.video_processor, self.batch_processor),
+            accent_color=self.accent_color,
             corner_radius=10,
         )
         self.control_panel.grid(row=0, column=0, sticky="ew", padx=20, pady=(20, 10))
 
-        self.progress_panel = ProgressPanel(self.main_frame, corner_radius=10)
+        self.progress_panel = ProgressPanel(
+            self.main_frame,
+            accent_color=self.accent_color,
+            corner_radius=10,
+        )
         self.progress_panel.grid(row=1, column=0, sticky="nsew", padx=20, pady=(10, 20))
 
     def setup_callbacks(self):
         """Setup callbacks between components."""
         self.model_panel.set_callbacks(
             on_model_loaded=self.on_model_loaded,
+            on_model_selected=self.on_model_selected,
             on_progress=self.progress_panel.update_progress,
         )
 
@@ -164,25 +242,46 @@ class ReadySrApp(ctk.CTk):
 
         self.control_panel.set_callbacks(
             on_progress=self.progress_panel.update_progress,
-            on_preview=self.progress_panel.update_preview,
+            on_preview=self._on_live_preview,
+            on_input_preview=self.progress_panel.show_input_preview,
         )
 
         self.control_panel.model_panel = self.model_panel
+        self.control_panel.mode_panel = self.mode_panel
+
+    def _on_live_preview(self, frame, is_bgr: bool = False, status_text: str = ""):
+        """Show processing output in the preview panel."""
+        self.progress_panel.set_preview_status(status_text or "Live output preview")
+        self.progress_panel.update_preview(frame, is_bgr=is_bgr)
+
+    def on_model_selected(self):
+        """Persist the user's model choice before processing."""
+        selected = self.model_panel.get_selected_model_key()
+        if selected:
+            self.user_prefs.last_model = selected
+            save_user_preferences(self.user_prefs)
 
     def on_model_loaded(self):
         """Handle model loaded event."""
         logger.info("Model loaded successfully")
-        selected = self.model_panel.model_var.get()
-        if selected and selected != "Choose a model...":
-            self.user_prefs.last_model = selected
-            save_user_preferences(self.user_prefs)
+        self.on_model_selected()
 
     def open_settings(self):
         """Open the settings dialog."""
-        dialog = SettingsDialog(self, user_prefs=self.user_prefs)
+        dialog = SettingsDialog(
+            self,
+            user_prefs=self.user_prefs,
+            accent_color=self.accent_color,
+            on_theme_change=self._on_settings_theme_saved,
+        )
         self.wait_window(dialog)
         self.user_prefs = load_user_preferences()
         self.apply_user_preferences()
+
+    def _on_settings_theme_saved(self, theme_file: str) -> None:
+        """Restart after theme change from the settings dialog."""
+        self.user_prefs.theme = theme_file
+        self._restart_application()
 
     def apply_user_preferences(self):
         """Apply persisted user preferences to the UI."""
@@ -195,12 +294,12 @@ class ReadySrApp(ctk.CTk):
             self.control_panel.output_directory = get_dated_output_dir()
         self.control_panel._refresh_output_label()
 
-        if self.user_prefs.auto_load_model and self.user_prefs.last_model:
-            self.after(200, self._auto_load_last_model)
+        self.after(200, self._auto_load_startup_model)
 
-    def _auto_load_last_model(self):
-        """Restore last selected model from user preferences."""
-        self.model_panel.select_model_key(self.user_prefs.last_model)
+    def _auto_load_startup_model(self):
+        """Restore last model choice (selection only; loads on Start Processing)."""
+        model_key = self.user_prefs.last_model or self.model_manager.get_default_model_key()
+        self.model_panel.select_model_key(model_key)
 
     def save_user_preferences(self):
         """Persist user preferences."""

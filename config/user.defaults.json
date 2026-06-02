@@ -4,5 +4,6 @@
   "show_notifications": true,
   "enable_monitoring": true,
   "auto_load_model": false,
-  "last_model": ""
+  "last_model": "RealESRGAN_4x",
+  "theme": "green_theme.json"
 }

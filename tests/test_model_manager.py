@@ -2,7 +2,7 @@
 
 import unittest
 
-from core.model_manager import ModelManager
+from core.model_manager import CURATED_MODEL_KEYS, DEFAULT_MODEL_KEY, ModelManager
 
 
 class TestModelManager(unittest.TestCase):
@@ -37,6 +37,20 @@ class TestModelManager(unittest.TestCase):
     def test_models_directory_exists(self):
         """Test that models directory is created."""
         self.assertTrue(self.model_manager.models_dir)
+
+    def test_curated_models_subset(self):
+        curated = self.model_manager.get_curated_models()
+        self.assertEqual(list(curated.keys()), list(CURATED_MODEL_KEYS))
+        self.assertIn(DEFAULT_MODEL_KEY, curated)
+
+    def test_default_model_key(self):
+        self.assertEqual(self.model_manager.get_default_model_key(), "NMKD_Siax_4x")
+
+    def test_is_model_downloaded_real_esrgan(self):
+        path = self.model_manager.get_model_file_path("RealESRGAN_4x")
+        self.assertTrue(path.endswith("RealESRGAN_x4plus.pth"))
+        # May or may not exist on disk in CI; method should not raise
+        self.assertIsInstance(self.model_manager.is_model_downloaded("RealESRGAN_4x"), bool)
 
 
 if __name__ == "__main__":

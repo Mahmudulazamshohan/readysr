@@ -204,6 +204,7 @@ test_files/
 /models/**/*.ckpt
 /models/**/*.safetensors
 !models/.gitkeep
+tests/assets/*
 
 cli_models/
 !cli_models/.gitkeep

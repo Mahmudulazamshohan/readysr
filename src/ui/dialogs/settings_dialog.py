@@ -1,20 +1,37 @@
 """Settings dialog for ReadySr."""
 
+from typing import Callable, Optional
+
 import customtkinter as ctk
 from tkinter import messagebox
 
 from config import UserPreferences, load_user_preferences, save_user_preferences
 from config.loader import resolve_environment
+from utils.theme_utils import (
+    list_theme_options,
+    resolve_theme_file,
+    theme_display_name,
+)
 
 
 class SettingsDialog(ctk.CTkToplevel):
     """Dialog for application settings configuration."""
 
-    def __init__(self, parent, user_prefs: UserPreferences = None, **kwargs):
+    def __init__(
+        self,
+        parent,
+        user_prefs: UserPreferences = None,
+        accent_color: str = "#08CB00",
+        on_theme_change: Optional[Callable[[str], None]] = None,
+        **kwargs,
+    ):
         super().__init__(parent, **kwargs)
 
         self.parent = parent
+        self.accent_color = accent_color
+        self.on_theme_change = on_theme_change
         self.settings = user_prefs or load_user_preferences()
+        self._initial_theme = self.settings.theme
 
         self.setup_window()
         self.create_widgets()
@@ -23,7 +40,7 @@ class SettingsDialog(ctk.CTkToplevel):
     def setup_window(self):
         """Setup the dialog window."""
         self.title("ReadySr Settings")
-        self.geometry("500x480")
+        self.geometry("500x560")
         self.resizable(False, False)
 
         self.transient(self.parent)
@@ -40,7 +57,7 @@ class SettingsDialog(ctk.CTkToplevel):
             self,
             text="ReadySr Settings",
             font=ctk.CTkFont(size=20, weight="bold"),
-            text_color="#08CB00",
+            text_color=self.accent_color,
         )
         title_label.pack(pady=(20, 10))
 
@@ -54,6 +71,35 @@ class SettingsDialog(ctk.CTkToplevel):
 
         settings_frame = ctk.CTkFrame(self)
         settings_frame.pack(fill="both", expand=True, padx=20, pady=10)
+
+        appearance_frame = ctk.CTkFrame(settings_frame)
+        appearance_frame.pack(fill="x", padx=20, pady=10)
+
+        ctk.CTkLabel(
+            appearance_frame,
+            text="Appearance:",
+            font=ctk.CTkFont(size=14, weight="bold"),
+        ).pack(anchor="w", padx=10, pady=(10, 5))
+
+        ctk.CTkLabel(
+            appearance_frame,
+            text="Color theme (restart to apply):",
+            font=ctk.CTkFont(size=12),
+        ).pack(anchor="w", padx=10, pady=(0, 4))
+
+        self._theme_labels = [label for label, _ in list_theme_options()]
+        self._theme_files = {label: filename for label, filename in list_theme_options()}
+        current_label = theme_display_name(self.settings.theme)
+        if current_label not in self._theme_labels:
+            current_label = self._theme_labels[0]
+
+        self.theme_var = ctk.StringVar(value=current_label)
+        self.theme_menu = ctk.CTkOptionMenu(
+            appearance_frame,
+            values=self._theme_labels,
+            variable=self.theme_var,
+        )
+        self.theme_menu.pack(fill="x", padx=10, pady=(0, 10))
 
         output_frame = ctk.CTkFrame(settings_frame)
         output_frame.pack(fill="x", padx=20, pady=10)
@@ -153,6 +199,10 @@ class SettingsDialog(ctk.CTkToplevel):
         self.settings.show_notifications = self.notifications_var.get()
         self.settings.enable_monitoring = self.monitoring_var.get()
         self.settings.auto_load_model = self.auto_load_model_var.get()
+        selected_label = self.theme_var.get()
+        self.settings.theme = resolve_theme_file(
+            self._theme_files.get(selected_label, self.settings.theme)
+        )
 
         try:
             save_user_preferences(self.settings)
@@ -171,5 +221,11 @@ class SettingsDialog(ctk.CTkToplevel):
 
     def save_and_close(self):
         """Save settings and close dialog."""
-        if self.save_settings():
-            self.destroy()
+        if not self.save_settings():
+            return
+
+        theme_changed = self.settings.theme != self._initial_theme
+        self.destroy()
+
+        if theme_changed and self.on_theme_change:
+            self.on_theme_change(self.settings.theme)

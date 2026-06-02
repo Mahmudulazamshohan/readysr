@@ -1,11 +1,17 @@
 import os
 import requests
-from typing import Dict, List, Optional
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
 import torch
 from spandrel import MAIN_REGISTRY, ModelLoader, ImageModelDescriptor
 from spandrel_extra_arches import EXTRA_REGISTRY
 from paths import get_models_dir
-from utils.device_utils import test_mps_compatibility, optimize_for_macos, cleanup_gpu_memory
+from utils.device_utils import (
+    cleanup_gpu_memory,
+    optimize_for_macos,
+    test_mps_compatibility,
+    warmup_mps,
+)
 try:
     import gdown
     GDOWN_AVAILABLE = True
@@ -15,6 +21,48 @@ except ImportError:
 # Add extra architectures
 MAIN_REGISTRY.add(*EXTRA_REGISTRY)
 
+
+@dataclass
+class ProcessingPipeline:
+    """All models active for a single processing run.
+
+    sr_model is required; all others are optional.
+
+    Execution order per frame / iteration:
+      denoise → SR (iter 1 upscale) → [quality_model quality-only pass] → Topaz → face-restore
+    """
+    sr_model: ImageModelDescriptor
+    sr_model_info: dict
+    denoise_model: Optional[ImageModelDescriptor] = field(default=None)
+    denoise_model_info: Optional[dict] = field(default=None)
+    face_model: Optional[ImageModelDescriptor] = field(default=None)
+    face_model_info: Optional[dict] = field(default=None)
+    # Quality/detail model: run in quality_only mode on iterations 2+ to recover
+    # texture and structure that the first SR pass may have softened.
+    quality_model: Optional[ImageModelDescriptor] = field(default=None)
+    quality_model_info: Optional[dict] = field(default=None)
+
+# Curated super-resolution models shown in the UI (default first).
+DEFAULT_MODEL_KEY = "NMKD_Siax_4x"
+CURATED_MODEL_KEYS = (
+    "NMKD_Siax_4x",
+    "UltraSharpV2_4x",
+    "RealESRGAN_4x",
+    "RealESRGAN_2x",
+    "ESRGAN_4x",
+    "SwinIR_4x",
+)
+
+# Video-optimized models shown in video mode UI
+CURATED_VIDEO_MODEL_KEYS = (
+    "NMKD_Siax_4x",
+    "RealESRGAN_Video_4x",
+    "RealESRGAN_AnimeVideo_4x",
+    "RealESRGAN_Video_2x",
+    "SwinIR_Video_4x",
+)
+
+
 class ModelManager:
     def __init__(self, models_dir: Optional[str] = None):
         self.models_dir = str(models_dir) if models_dir else str(get_models_dir())
@@ -22,7 +70,8 @@ class ModelManager:
         self.available_models = {}
         self.loaded_model = None
         self.model_info = {}
-        
+        self.pipeline: Optional[ProcessingPipeline] = None
+
         # Apply macOS optimizations
         optimize_for_macos()
         
@@ -31,6 +80,25 @@ class ModelManager:
         if not os.path.exists(self.models_dir):
             os.makedirs(self.models_dir)
     
+    def get_curated_models(self) -> Dict[str, Dict]:
+        """Super-resolution models offered in the download panel."""
+        popular = self.get_popular_models()
+        return {key: popular[key] for key in CURATED_MODEL_KEYS if key in popular}
+
+    def get_default_model_key(self) -> str:
+        return DEFAULT_MODEL_KEY
+
+    def get_model_file_path(self, model_key: str) -> str:
+        """Absolute path to a curated model file on disk."""
+        model_info = self.get_popular_models().get(model_key)
+        if not model_info:
+            return ""
+        return os.path.join(self.models_dir, model_info["file_name"])
+
+    def is_model_downloaded(self, model_key: str) -> bool:
+        path = self.get_model_file_path(model_key)
+        return bool(path) and os.path.isfile(path)
+
     def get_popular_models(self) -> Dict[str, Dict]:
         """Get a curated list of popular AI models with verified URLs organized by category"""
         return {
@@ -91,14 +159,6 @@ class ModelManager:
                 "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.1/RealESRNet_x4plus.pth",
                 "file_name": "RealESRNet_x4plus.pth"
             },
-            "RealESRGAN_AnimeVideo": {
-                "name": "RealESR AnimeVideo v3",
-                "description": "Optimized for anime videos with temporal consistency",
-                "category": "super_resolution",
-                "scale": 4,
-                "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth",
-                "file_name": "realesr-animevideov3.pth"
-            },
             "RealESRGAN_General": {
                 "name": "RealESRGAN General v3",
                 "description": "General purpose model for diverse image types",
@@ -114,6 +174,33 @@ class ModelManager:
                 "scale": 4,
                 "url": "https://github.com/cszn/KAIR/releases/download/v1.0/BSRGAN.pth",
                 "file_name": "BSRGAN.pth"
+            },
+
+            # 1x Quality / Detail Enhancement Models
+            "SuperScale_1x": {
+                "name": "1x SuperScale (SPAN)",
+                "description": "Detail/quality refinement at original resolution — sharper textures, minimal artifacts. Used for quality-pass iterations.",
+                "category": "quality_enhance",
+                "scale": 1,
+                "url": "https://github.com/Kim2091/Kim2091-Models/releases/download/1x-SuperScale/1x-SuperScale_SPAN.safetensors",
+                "file_name": "1x-SuperScale_SPAN.safetensors"
+            },
+            "NMKD_Siax_4x": {
+                "name": "4x NMKD-Siax CX (Topaz-Proteus alt)",
+                "description": "Photo-realistic 4x upscaler with strong fine-detail recovery. Opensource analogue to Topaz Proteus.",
+                "category": "super_resolution",
+                "scale": 4,
+                "url": "https://huggingface.co/uwg/upscaler/resolve/main/ESRGAN/4x_NMKD-Siax_200k.pth",
+                "file_name": "4x_NMKD-Siax_200k.pth"
+            },
+            "UltraSharpV2_4x": {
+                "name": "4x-UltraSharpV2 (DAT2)",
+                "description": "State-of-the-art 4x upscaler for photos, anime, and artwork. Use quality_only=True for a post-upscale detail pass at original resolution.",
+                "category": "super_resolution",
+                "scale": 4,
+                "url": "https://huggingface.co/Kim2091/UltraSharpV2/resolve/main/4x-UltraSharpV2.safetensors",
+                "file_name": "4x-UltraSharpV2.safetensors",
+                "tags": ["photo", "anime", "artwork", "quality_pass"]
             },
 
             # Face Restoration Models
@@ -224,7 +311,46 @@ class ModelManager:
                 "scale": 4,
                 "url": "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.8/4x-FaceUpDAT.pth",
                 "file_name": "4x-FaceUpDAT.pth"
-            }
+            },
+
+            # Video-Optimized Super Resolution Models
+            "RealESRGAN_Video_4x": {
+                "name": "Real-ESRGAN x4 Video",
+                "description": "RealESRGAN trained for video frames with reduced flickering",
+                "category": "video_sr",
+                "scale": 4,
+                "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-wdn-x4v3.pth",
+                "file_name": "realesr-general-wdn-x4v3.pth",
+                "tags": ["video", "sr", "4x", "general"]
+            },
+            "RealESRGAN_AnimeVideo_4x": {
+                "name": "RealESR AnimeVideo v3 4x",
+                "description": "Optimized for anime/cartoon video upscaling with temporal stability",
+                "category": "video_sr",
+                "scale": 4,
+                "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth",
+                "file_name": "realesr-animevideov3.pth",
+                "tags": ["video", "anime", "sr", "4x"]
+            },
+            "RealESRGAN_Video_2x": {
+                "name": "Real-ESRGAN x2 Video",
+                "description": "Fast 2x video upscaling with temporal consistency",
+                "category": "video_sr",
+                "scale": 2,
+                "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+                "file_name": "RealESRGAN_x2plus.pth",
+                "tags": ["video", "sr", "2x", "fast"]
+            },
+            "SwinIR_Video_4x": {
+                "name": "SwinIR 4x (Video Quality)",
+                "description": "SwinIR for highest quality video frames - slower but superior detail",
+                "category": "video_sr",
+                "scale": 4,
+                "url": "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/003_realSR_BSRGAN_DFOWMFC_s64w8_SwinIR-L_x4_GAN.pth",
+                "file_name": "SwinIR_realSR_x4.pth",
+                "tags": ["video", "sr", "4x", "quality"]
+            },
+
         }
     
     def download_model(self, model_key: str, progress_callback=None) -> bool:
@@ -346,6 +472,8 @@ class ModelManager:
                     if test_mps_compatibility(model, model.input_channels):
                         print("[OK] MPS compatibility confirmed")
                         mps_compatible = True
+                        # Pre-compile Metal shaders so first real inference is fast
+                        warmup_mps(model, input_channels=model.input_channels)
                     else:
                         print(
                             "INFO: Model incompatible with MPS. Switching to CPU for better performance..."
@@ -355,6 +483,7 @@ class ModelManager:
                         mps_compatible = False
                 else:
                     mps_compatible = True
+                    warmup_mps(model, input_channels=model.input_channels)
             elif device == "cuda":
                 model = model.cuda()
                 model = model.eval()
@@ -376,6 +505,11 @@ class ModelManager:
             }
             if mps_compatible is not None:
                 self.model_info["mps_compatible"] = mps_compatible
+            # Build a single-SR pipeline for backward compat with load_model callers
+            self.pipeline = ProcessingPipeline(
+                sr_model=self.loaded_model,
+                sr_model_info=self.model_info,
+            )
             
             print(f"Model loaded successfully!")
             print(f"Architecture: {self.model_info['architecture']}")
@@ -406,8 +540,8 @@ class ModelManager:
         """Unload the current model"""
         self.loaded_model = None
         self.model_info = {}
-        # Clean up GPU memory
-        cleanup_gpu_memory()
+        self.pipeline = None
+        cleanup_gpu_memory(verbose=True)
     
     def get_models_by_category(self, category: str = None) -> Dict[str, Dict]:
         """Get models filtered by category"""
@@ -415,103 +549,150 @@ class ModelManager:
         if category is None:
             return models
         return {k: v for k, v in models.items() if v.get("category") == category}
-    
-    def get_available_categories(self) -> List[str]:
-        """Get list of available model categories"""
-        models = self.get_popular_models()
-        categories = set(model.get("category", "unknown") for model in models.values())
-        return sorted(list(categories))
-    
-    def get_category_display_name(self, category: str) -> str:
-        """Get display name for category"""
-        category_names = {
-            "super_resolution": "Super Resolution",
-            "face_restore": "Face Restoration",
-            "denoise": "Denoising",
-            "deblur": "Deblurring",
-            "colorize": "Colorization",
-            "frame_interpolation": "Frame Interpolation",
-            "video_sr": "Video Super-Resolution",
-            "video_deblur": "Video Deblurring",
-            "video_denoise": "Video Denoising",
-            "video_face": "Video Face Restoration"
+
+    def get_video_models(self) -> Dict[str, Dict]:
+        """Get video-optimized models for the video processing UI"""
+        popular = self.get_popular_models()
+        return {key: popular[key] for key in CURATED_VIDEO_MODEL_KEYS if key in popular}
+
+    def get_pipeline(self) -> Optional[ProcessingPipeline]:
+        """Return the active processing pipeline (SR + optional denoise/face models)."""
+        return self.pipeline
+
+    def _resolve_model_path(self, model_path: str) -> str:
+        """Resolve a model key or file path to an absolute file path."""
+        if os.path.exists(model_path):
+            return model_path
+        popular = self.get_popular_models()
+        if model_path in popular:
+            resolved = os.path.join(self.models_dir, popular[model_path]["file_name"])
+            if os.path.exists(resolved):
+                return resolved
+            raise FileNotFoundError(
+                f"Model '{model_path}' not downloaded. Run download first."
+            )
+        raise FileNotFoundError(f"Model not found: {model_path}")
+
+    def _load_model_file(
+        self, model_path: str, device: str
+    ) -> Tuple[ImageModelDescriptor, dict]:
+        """Load one model file and return (model, model_info). Raises on failure."""
+        model = ModelLoader().load_from_file(model_path)
+        if not isinstance(model, ImageModelDescriptor):
+            raise ValueError(f"Not an image-to-image model: {model_path}")
+
+        if device == "mps":
+            model = model.to(torch.device("mps")).eval()
+            from config import get_config
+            if get_config().device.test_mps_on_load:
+                if test_mps_compatibility(model, model.input_channels):
+                    warmup_mps(model, input_channels=model.input_channels)
+                else:
+                    model = model.cpu()
+                    device = "cpu"
+            else:
+                warmup_mps(model, input_channels=model.input_channels)
+        elif device == "cuda":
+            model = model.cuda().eval()
+        else:
+            model = model.cpu().eval()
+
+        model_info = {
+            "path": model_path,
+            "name": os.path.basename(model_path),
+            "architecture": model.architecture.name,
+            "scale": model.scale,
+            "input_channels": model.input_channels,
+            "output_channels": model.output_channels,
+            "device": device,
+            "tags": getattr(model, "tags", []),
         }
-        return category_names.get(category, f"{category.title()}")
-    
-    def get_category_description(self, category: str) -> str:
-        """Get description for category"""
-        descriptions = {
-            "super_resolution": "Upscale images with AI for higher resolution",
-            "face_restore": "Enhance and restore human faces in photos",
-            "denoise": "Remove noise and grain from images",
-            "deblur": "Remove motion blur and camera shake",
-            "colorize": "Add realistic color to black & white images",
-            "frame_interpolation": "Increase video framerate with smooth motion",
-            "video_sr": "Upscale videos with temporal consistency",
-            "video_deblur": "Remove motion blur from videos with temporal awareness",
-            "video_denoise": "Remove noise from videos with temporal consistency",
-            "video_face": "Restore faces in videos with temporal coherence"
-        }
-        return descriptions.get(category, f"Apply {category} processing to images")
+        return model, model_info
 
-    def estimate_memory_usage(self, model_key: str) -> Dict[str, float]:
-        """Estimate GPU/CPU memory requirements for a model
+    def load_pipeline(
+        self,
+        sr_path: str,
+        denoise_path: Optional[str] = None,
+        face_path: Optional[str] = None,
+        quality_path: Optional[str] = None,
+        device: str = "auto",
+    ) -> bool:
+        """Load SR model + optional denoise / face / quality models as a full pipeline.
 
-        Args:
-            model_key: Model key from get_popular_models()
+        Execution order per frame:
+          denoise → SR (iter 1) → quality_only pass (iters 2+) → Topaz → face-restore
 
-        Returns:
-            Dictionary with memory estimates in MB and recommended VRAM in GB
+        Pass model keys (e.g. 'RealESRGAN_4x') or absolute file paths.
+        quality_path: model run in quality_only mode on detail iterations (iter 2+)
+            to recover texture the primary SR pass may have softened.
         """
-        # Model size on disk (approximate, in MB)
-        model_sizes = {
-            # Super-resolution models
-            'RealESRGAN_4x': 64,
-            'RealESRGAN_2x': 64,
-            'RealESRGAN_Anime': 65,
-            'RealESRGAN_AnimeVideo': 17,
-            'RealESRGAN_General': 17,
-            'UltraSharp_4x': 67,
-            'ESRGAN_4x': 67,
-            'SwinIR_4x': 140,
-            'RealESRNet_4x': 64,
-            'BSRGAN': 67,
+        try:
+            if device == "auto":
+                from utils.device_utils import get_optimal_device
+                device = get_optimal_device()
 
-            # Face restoration models
-            'CodeFormer': 376,
-            'GFPGAN_1_4': 349,
-            'GFPGAN_1_3': 349,
-            'FaceUpDAT': 209,
+            sr_model, sr_info = self._load_model_file(
+                self._resolve_model_path(sr_path), device
+            )
 
-            # Denoising models
-            'DnCNN_Color': 5,
-            'DnCNN_Gray': 5,
-            'SCUNet_Real': 60,
-            'SCUNet_GAN': 60,
-            'NAFNet_SIDD': 68,
-        }
+            denoise_model = denoise_info = None
+            if denoise_path:
+                denoise_model, denoise_info = self._load_model_file(
+                    self._resolve_model_path(denoise_path), device
+                )
+                print(
+                    f"Denoise stage: {denoise_info['architecture']} "
+                    f"({denoise_info['name']})"
+                )
 
-        # Get model info if available
-        model_info = self.get_popular_models().get(model_key, {})
+            face_model = face_info = None
+            if face_path:
+                face_model, face_info = self._load_model_file(
+                    self._resolve_model_path(face_path), device
+                )
+                print(
+                    f"Face stage: {face_info['architecture']} "
+                    f"({face_info['name']})"
+                )
 
-        # Disk size (from table or estimate)
-        disk_mb = model_sizes.get(model_key, 100)  # Default to 100 MB if unknown
+            quality_model = quality_info = None
+            if quality_path:
+                quality_model, quality_info = self._load_model_file(
+                    self._resolve_model_path(quality_path), device
+                )
+                print(
+                    f"Quality stage: {quality_info['architecture']} "
+                    f"({quality_info['name']}) — quality-only pass on iter 2+"
+                )
 
-        # Runtime memory (typically 1.5-2x model size due to buffers, etc.)
-        runtime_mb = disk_mb * 1.8
+            self.pipeline = ProcessingPipeline(
+                sr_model=sr_model,
+                sr_model_info=sr_info,
+                denoise_model=denoise_model,
+                denoise_model_info=denoise_info,
+                face_model=face_model,
+                face_model_info=face_info,
+                quality_model=quality_model,
+                quality_model_info=quality_info,
+            )
+            # Keep backward-compat references pointing at the SR model
+            self.loaded_model = sr_model
+            self.model_info = sr_info
 
-        # Peak memory during inference (includes activations, typically 2.5-4x runtime)
-        # This depends on input size, but we estimate for typical 1080p image
-        peak_mb = runtime_mb * 2.5
+            stages = ["SR"]
+            if denoise_model:
+                stages.insert(0, "Denoise")
+            if quality_model:
+                stages.append("QualitySR")
+            if face_model:
+                stages.append("FaceRestore")
+            print(f"Pipeline loaded: {' → '.join(stages)}")
+            return True
 
-        # Recommended VRAM (add safety margin)
-        recommended_vram_gb = peak_mb / 1024 * 1.3  # 30% safety margin
+        except Exception as e:
+            print(f"Failed to load pipeline: {e}")
+            self.pipeline = None
+            self.loaded_model = None
+            self.model_info = {}
+            return False
 
-        return {
-            'disk_mb': disk_mb,
-            'runtime_mb': runtime_mb,
-            'peak_mb': peak_mb,
-            'recommended_vram_gb': round(recommended_vram_gb, 2),
-            'model_name': model_info.get('name', model_key),
-            'category': model_info.get('category', 'unknown')
-        }

@@ -9,9 +9,10 @@ import psutil
 class PerformanceMonitor(ctk.CTkFrame):
     """Panel for system performance monitoring."""
     
-    def __init__(self, parent, **kwargs):
+    def __init__(self, parent, accent_color: str = "#08CB00", **kwargs):
+        self.accent_color = accent_color
         super().__init__(parent, **kwargs)
-        
+
         self.monitoring = False
         self.monitor_thread = None
         
@@ -24,7 +25,7 @@ class PerformanceMonitor(ctk.CTkFrame):
             self, 
             text="System Monitor", 
             font=ctk.CTkFont(size=16, weight="bold"), 
-            text_color="#08CB00"
+            text_color=self.accent_color
         )
         title_label.pack(pady=(10, 5))
         

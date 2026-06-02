@@ -49,11 +49,10 @@ def get_settings_path() -> Path:
     return get_config_dir() / "settings.json"
 
 
-def get_theme_path() -> Path:
-    from config import get_config
+def get_theme_path(theme_file: str | None = None) -> Path:
+    from utils.theme_utils import get_theme_path as _theme_path
 
-    root = get_project_root()
-    return root / get_config().paths.themes_dir / get_config().ui.theme_file
+    return _theme_path(theme_file)
 
 
 def get_logs_dir() -> Path:
